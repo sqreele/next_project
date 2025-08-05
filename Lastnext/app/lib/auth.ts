@@ -12,6 +12,15 @@ const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ||
   (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "https://pmcs.site");
 
+// Enhanced error types for better error handling
+const AUTH_ERRORS = {
+  INVALID_CREDENTIALS: "InvalidCredentials",
+  NETWORK_ERROR: "NetworkError",
+  SERVER_ERROR: "ServerError",
+  TOKEN_ERROR: "TokenError",
+  USER_NOT_FOUND: "UserNotFound",
+} as const;
+
 export const authOptions: NextAuthOptions = {
   providers: [
     CredentialsProvider({
@@ -22,32 +31,48 @@ export const authOptions: NextAuthOptions = {
       },
       async authorize(credentials) {
         if (!credentials?.username || !credentials?.password) {
-          throw new Error("Missing credentials.");
+          throw new Error(AUTH_ERRORS.INVALID_CREDENTIALS);
         }
 
         try {
-          /** 🔹 Step 1: Get authentication tokens from API */
+          /** 🔹 Step 1: Get authentication tokens from API with timeout */
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+
           const tokenResponse = await fetch(`${API_BASE_URL}/api/token/`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { 
+              "Content-Type": "application/json",
+              "User-Agent": "NextAuth-Client/1.0"
+            },
             body: JSON.stringify(credentials),
+            signal: controller.signal,
           });
+
+          clearTimeout(timeoutId);
 
           if (!tokenResponse.ok) {
             const errorText = await tokenResponse.text();
             console.error(`Token fetch failed: ${tokenResponse.status} - ${errorText}`);
-            throw new Error("Invalid credentials.");
+            
+            if (tokenResponse.status === 401) {
+              throw new Error(AUTH_ERRORS.INVALID_CREDENTIALS);
+            } else if (tokenResponse.status >= 500) {
+              throw new Error(AUTH_ERRORS.SERVER_ERROR);
+            } else {
+              throw new Error(AUTH_ERRORS.NETWORK_ERROR);
+            }
           }
 
           const tokenData = await tokenResponse.json();
           if (!tokenData.access || !tokenData.refresh) {
-            throw new Error("Token response missing access or refresh token.");
+            throw new Error(AUTH_ERRORS.TOKEN_ERROR);
           }
 
           /** 🔹 Step 2: Decode JWT token to get user ID and expiry */
           const decoded = jwt.decode(tokenData.access) as JwtPayload;
           if (!decoded || typeof decoded !== "object" || !decoded.user_id) {
-            throw new Error("Failed to decode access token.");
+            throw new Error(AUTH_ERRORS.TOKEN_ERROR);
           }
 
           const userId = String(decoded.user_id);
@@ -58,41 +83,79 @@ export const authOptions: NextAuthOptions = {
             where: { id: userId },
           });
 
-          /** 🔹 Step 4: Fetch user profile from API */
+          /** 🔹 Step 4: Fetch user profile from API with error handling */
           let profileData: Partial<UserProfile> = {};
-          const profileResponse = await fetch(`${API_BASE_URL}/api/user-profiles/${userId}/`, {
-            headers: { Authorization: `Bearer ${tokenData.access}`, "Content-Type": "application/json" },
-          });
+          try {
+            const profileResponse = await fetch(`${API_BASE_URL}/api/user-profiles/${userId}/`, {
+              headers: { 
+                Authorization: `Bearer ${tokenData.access}`, 
+                "Content-Type": "application/json" 
+              },
+              signal: controller.signal,
+            });
 
-          if (profileResponse.ok) {
-            profileData = await profileResponse.json();
-          } else {
-            console.error(`Profile fetch failed: ${profileResponse.status}`);
+            if (profileResponse.ok) {
+              profileData = await profileResponse.json();
+            } else {
+              console.warn(`Profile fetch failed: ${profileResponse.status} - using fallback data`);
+            }
+          } catch (profileError) {
+            console.warn("Profile fetch error, using fallback data:", profileError);
           }
 
-          /** 🔹 Step 5: Create or update user in Prisma */
+          /** 🔹 Step 5: Create or update user in Prisma with enhanced error handling */
           if (!user) {
-            user = await prisma.user.upsert({
-              where: { id: userId },
-              update: {
-                username: credentials.username,
-                email: profileData.email || null,
-                profile_image: profileData.profile_image || null,
-                positions: profileData.positions || "User",
-                created_at: profileData.created_at ? new Date(profileData.created_at) : new Date(),
-              },
-              create: {
+            try {
+              user = await prisma.user.upsert({
+                where: { id: userId },
+                update: {
+                  username: credentials.username,
+                  email: profileData.email || null,
+                  profile_image: profileData.profile_image || null,
+                  positions: profileData.positions || "User",
+                  created_at: profileData.created_at ? new Date(profileData.created_at) : new Date(),
+                  accessToken: tokenData.access,
+                  refreshToken: tokenData.refresh,
+                },
+                create: {
+                  id: userId,
+                  username: credentials.username,
+                  email: profileData.email || null,
+                  profile_image: profileData.profile_image || null,
+                  positions: profileData.positions || "User",
+                  created_at: profileData.created_at ? new Date(profileData.created_at) : new Date(),
+                  accessToken: tokenData.access,
+                  refreshToken: tokenData.refresh,
+                },
+              });
+            } catch (dbError) {
+              console.error("Database error during user creation:", dbError);
+              // Continue with user object even if DB fails
+              user = {
                 id: userId,
                 username: credentials.username,
                 email: profileData.email || null,
                 profile_image: profileData.profile_image || null,
                 positions: profileData.positions || "User",
-                created_at: profileData.created_at ? new Date(profileData.created_at) : new Date(),
-              },
-            });
+                created_at: new Date(),
+              } as any;
+            }
+          } else {
+            // Update existing user's tokens
+            try {
+              await prisma.user.update({
+                where: { id: userId },
+                data: {
+                  accessToken: tokenData.access,
+                  refreshToken: tokenData.refresh,
+                },
+              });
+            } catch (updateError) {
+              console.warn("Failed to update user tokens:", updateError);
+            }
           }
 
-          /** 🔹 Step 6: Normalize properties */
+          /** 🔹 Step 6: Normalize properties with enhanced error handling */
           let normalizedProperties: Property[] = [];
           
           if (profileData.properties && profileData.properties.length > 0) {
@@ -108,7 +171,7 @@ export const authOptions: NextAuthOptions = {
             try {
               normalizedProperties = await getUserProperties(userId);
             } catch (error) {
-              console.error("Failed to get properties:", error);
+              console.warn("Failed to get properties, using empty array:", error);
               normalizedProperties = [];
             }
           }
@@ -121,7 +184,7 @@ export const authOptions: NextAuthOptions = {
             profile_image: user.profile_image || profileData.profile_image || null,
             positions: user.positions || profileData.positions || "User",
             properties: normalizedProperties,
-            created_at: user.created_at.toISOString() || profileData.created_at || new Date().toISOString(),
+            created_at: user.created_at?.toISOString() || profileData.created_at || new Date().toISOString(),
           };
 
           /** 🔹 Step 8: Return the user object with token expiry time */
@@ -133,14 +196,23 @@ export const authOptions: NextAuthOptions = {
           };
         } catch (error) {
           console.error("Authorization Error:", error);
-          throw new Error("Unable to log in. Please check your credentials.");
+          
+          // Enhanced error handling with specific error types
+          if (error instanceof Error) {
+            if (error.name === 'AbortError') {
+              throw new Error(AUTH_ERRORS.NETWORK_ERROR);
+            }
+            throw error;
+          }
+          
+          throw new Error(AUTH_ERRORS.SERVER_ERROR);
         }
       },
     }),
   ],
 
   callbacks: {
-    async jwt({ token, user, account }) {
+    async jwt({ token, user, account, trigger }) {
       // Initial sign in
       if (user) {
         token.id = user.id;
@@ -153,6 +225,7 @@ export const authOptions: NextAuthOptions = {
         token.accessToken = user.accessToken;
         token.refreshToken = user.refreshToken;
         token.accessTokenExpires = user.accessTokenExpires;
+        token.error = undefined; // Clear any previous errors
       }
 
       // Return previous token if the access token has not expired yet
@@ -171,11 +244,26 @@ export const authOptions: NextAuthOptions = {
         }
         
         console.log("Token refreshed successfully");
+        
+        // Update tokens in database
+        try {
+          await prisma.user.update({
+            where: { id: token.id as string },
+            data: {
+              accessToken: refreshedToken.accessToken,
+              refreshToken: refreshedToken.refreshToken || token.refreshToken,
+            },
+          });
+        } catch (dbError) {
+          console.warn("Failed to update tokens in database:", dbError);
+        }
+        
         return {
           ...token,
           accessToken: refreshedToken.accessToken,
           refreshToken: refreshedToken.refreshToken || token.refreshToken,
           accessTokenExpires: refreshedToken.accessTokenExpires,
+          error: undefined,
         };
       } catch (error) {
         console.error("Token refresh error:", error);
@@ -203,28 +291,82 @@ export const authOptions: NextAuthOptions = {
       
       return session;
     },
+
+    // Enhanced redirect callback
+    async redirect({ url, baseUrl }) {
+      // Allows relative callback URLs
+      if (url.startsWith("/")) return `${baseUrl}${url}`;
+      // Allows callback URLs on the same origin
+      else if (new URL(url).origin === baseUrl) return url;
+      return baseUrl;
+    },
   },
 
   events: {
-    async signIn({ user }) {
+    async signIn({ user, account, profile, isNewUser }) {
       console.log(`User ${user.id} signed in successfully`);
+      
+      // Log security events
+      if (isNewUser) {
+        console.log(`New user registration: ${user.id}`);
+      }
     },
+    
+    async signOut({ session, token }) {
+      console.log(`User ${token?.id || 'unknown'} signed out`);
+      
+      // Clear tokens from database on sign out
+      if (token?.id) {
+        try {
+          await prisma.user.update({
+            where: { id: token.id as string },
+            data: {
+              accessToken: null,
+              refreshToken: null,
+            },
+          });
+        } catch (error) {
+          console.warn("Failed to clear tokens on sign out:", error);
+        }
+      }
+    },
+    
     async session({ session, token }) {
       if (token.error === "RefreshAccessTokenError") {
-        console.error(`Session error: Failed to refresh access token`);
+        console.error(`Session error: Failed to refresh access token for user ${token.id}`);
       }
     },
   },
 
-  pages: { signIn: "/auth/signin" },
+  pages: { 
+    signIn: "/auth/signin",
+    error: "/auth/error",
+  },
+  
   session: {
     strategy: "jwt",
     maxAge: 30 * 24 * 60 * 60, // 30 days
     updateAge: 24 * 60 * 60, // Refresh every 24 hours
   },
+  
+  // Enhanced security configuration
   secret: process.env.NEXTAUTH_SECRET,
   debug: process.env.NODE_ENV !== "production",
+  
+  // Additional security options
+  useSecureCookies: process.env.NODE_ENV === "production",
+  cookies: {
+    sessionToken: {
+      name: process.env.NODE_ENV === "production" ? "__Secure-next-auth.session-token" : "next-auth.session-token",
+      options: {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: process.env.NODE_ENV === "production",
+        maxAge: 30 * 24 * 60 * 60, // 30 days
+      },
+    },
+  },
 };
+
 export default authOptions;
-// REMOVED: Don't export NextAuth(authOptions) as default
-// export default NextAuth(authOptions);
