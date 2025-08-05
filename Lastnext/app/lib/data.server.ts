@@ -1,8 +1,5 @@
 import { Job, Property, JobStatus, Room } from "./types";
-
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ||
-  (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "https://pmcs.site");
+import { API_CONFIG } from "./config";
 
 export class ApiError extends Error {
   status: number;
@@ -95,23 +92,23 @@ export async function fetchWithToken<T>(
 }
 
 export async function fetchProperties(accessToken?: string): Promise<Property[]> {
-  return fetchWithToken<Property[]>(`${API_BASE_URL}/api/properties/`, accessToken);
+  return fetchWithToken<Property[]>(`${API_CONFIG.baseUrl}/api/properties/`, accessToken);
 }
 
 export async function fetchJobsForProperty(
   propertyId: string,
   accessToken?: string
 ): Promise<Job[]> {
-  return fetchWithToken<Job[]>(`${API_BASE_URL}/api/jobs/?property=${propertyId}`, accessToken);
+  return fetchWithToken<Job[]>(`${API_CONFIG.baseUrl}/api/jobs/?property=${propertyId}`, accessToken);
 }
 
 export async function fetchJobs(accessToken?: string): Promise<Job[]> {
-  return fetchWithToken<Job[]>(`${API_BASE_URL}/api/jobs/`, accessToken);
+  return fetchWithToken<Job[]>(`${API_CONFIG.baseUrl}/api/jobs/`, accessToken);
 }
 
 export async function fetchJob(jobId: string, accessToken?: string): Promise<Job | null> {
   try {
-    return await fetchWithToken<Job>(`${API_BASE_URL}/api/jobs/${jobId}/`, accessToken);
+    return await fetchWithToken<Job>(`${API_CONFIG.baseUrl}/api/jobs/${jobId}/`, accessToken);
   } catch (error) {
     console.error(`Error fetching job ${jobId}:`, error);
     return null;
@@ -123,11 +120,11 @@ export async function updateJob(
   jobData: Partial<Job>,
   accessToken?: string
 ): Promise<Job> {
-  return fetchWithToken<Job>(`${API_BASE_URL}/api/jobs/${jobId}/`, accessToken, "PATCH", jobData);
+  return fetchWithToken<Job>(`${API_CONFIG.baseUrl}/api/jobs/${jobId}/`, accessToken, "PATCH", jobData);
 }
 
 export async function deleteJob(jobId: string, accessToken?: string): Promise<void> {
-  await fetchWithToken<void>(`${API_BASE_URL}/api/jobs/${jobId}/`, accessToken, "DELETE");
+  await fetchWithToken<void>(`${API_CONFIG.baseUrl}/api/jobs/${jobId}/`, accessToken, "DELETE");
 }
 
 export async function updateJobStatus(
@@ -135,16 +132,16 @@ export async function updateJobStatus(
   status: JobStatus,
   accessToken?: string
 ): Promise<Job> {
-  return fetchWithToken<Job>(`${API_BASE_URL}/api/jobs/${jobId}/`, accessToken, "PATCH", { status });
+  return fetchWithToken<Job>(`${API_CONFIG.baseUrl}/api/jobs/${jobId}/`, accessToken, "PATCH", { status });
 }
 
 export async function fetchMyJobs(accessToken?: string): Promise<Job[]> {
-  return fetchWithToken<Job[]>(`${API_BASE_URL}/api/jobs/my-jobs/`, accessToken);
+  return fetchWithToken<Job[]>(`${API_CONFIG.baseUrl}/api/jobs/my-jobs/`, accessToken);
 }
 
 export async function fetchRoom(roomId: string, accessToken?: string): Promise<Room | null> {
   try {
-    return await fetchWithToken<Room>(`${API_BASE_URL}/api/rooms/${roomId}/`, accessToken);
+    return await fetchWithToken<Room>(`${API_CONFIG.baseUrl}/api/rooms/${roomId}/`, accessToken);
   } catch (error) {
     console.error(`Error fetching room ${roomId}:`, error);
     return null;
@@ -152,5 +149,5 @@ export async function fetchRoom(roomId: string, accessToken?: string): Promise<R
 }
 
 export async function fetchJobsForRoom(roomId: string, accessToken?: string): Promise<Job[]> {
-  return fetchWithToken<Job[]>(`${API_BASE_URL}/api/jobs/?room=${roomId}`, accessToken);
+  return fetchWithToken<Job[]>(`${API_CONFIG.baseUrl}/api/jobs/?room=${roomId}`, accessToken);
 }

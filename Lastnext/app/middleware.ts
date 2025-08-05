@@ -1,18 +1,11 @@
 // middleware.ts
 import { withAuth } from "next-auth/middleware";
 import { NextResponse, NextRequest } from 'next/server';
-
-// Constants for better maintainability
-const SIGN_IN_PATH = '/auth/signin';
-const ERROR_TYPES = {
-  SESSION_EXPIRED: 'session_expired',
-  ACCESS_DENIED: 'access_denied',
-  REFRESH_TOKEN_ERROR: 'RefreshAccessTokenError'
-} as const;
+import { ERROR_TYPES, ROUTES } from '@/app/lib/config';
 
 // Helper function to create redirect URL with proper error handling
 function createSignInRedirect(req: NextRequest, error?: string): NextResponse {
-  const signInUrl = new URL(SIGN_IN_PATH, req.url);
+  const signInUrl = new URL(ROUTES.signIn, req.url);
   
   if (error) {
     signInUrl.searchParams.set('error', error);
@@ -94,8 +87,8 @@ export default withAuth(
       },
     },
     pages: {
-      signIn: SIGN_IN_PATH,
-      error: '/auth/error', // Custom error page
+      signIn: ROUTES.signIn,
+      error: ROUTES.error, // Custom error page
     },
   }
 );

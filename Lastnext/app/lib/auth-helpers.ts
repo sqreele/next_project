@@ -1,17 +1,14 @@
 // app/lib/auth-helpers.ts
 
 import { jwtDecode } from "jwt-decode";
-
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ||
-  (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "https://pmcs.site");
+import { API_CONFIG, ERROR_TYPES } from "./config";
 
 /**
  * Helper function to refresh the access token using the refresh token
  */
 export async function refreshAccessToken(refreshToken: string) {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/token/refresh/`, {
+    const response = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.tokenRefresh}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh: refreshToken }),
@@ -39,7 +36,7 @@ export async function refreshAccessToken(refreshToken: string) {
   } catch (error) {
     console.error('Error refreshing access token:', error);
     return {
-      error: 'RefreshAccessTokenError',
+      error: ERROR_TYPES.REFRESH_TOKEN_ERROR,
     };
   }
 }
