@@ -19,9 +19,11 @@ interface JobListProps {
   jobs: Job[];
   filter: TabValue;
   properties: Property[];
+  selectedRoom?: string | null;
+  onRoomFilter?: (roomId: string | null) => void;
 }
 
-export default function JobList({ jobs, filter, properties }: JobListProps) {
+export default function JobList({ jobs, filter, properties, selectedRoom, onRoomFilter }: JobListProps) {
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [sortOrder, setSortOrder] = useState<SortOrder>("Newest first");
@@ -169,6 +171,8 @@ export default function JobList({ jobs, filter, properties }: JobListProps) {
             currentSort={sortOrder}
             onDateFilter={handleDateFilterChange}
             currentDateFilter={dateFilter}
+            onRoomFilter={onRoomFilter}
+            currentRoomFilter={selectedRoom}
           />
         </div>
 
@@ -198,6 +202,8 @@ export default function JobList({ jobs, filter, properties }: JobListProps) {
           currentSort={sortOrder}
           onDateFilter={handleDateFilterChange}
           currentDateFilter={dateFilter}
+          onRoomFilter={onRoomFilter}
+          currentRoomFilter={selectedRoom}
         />
       </div>
 

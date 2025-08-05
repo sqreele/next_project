@@ -1,7 +1,7 @@
 // ./app/dashboard/page.tsx
 import { Suspense } from 'react';
 import { fetchJobsForProperty, fetchProperties } from '@/app/lib/data.server';
-import JobsContent from '@/app/dashboard/JobsContent';
+import DashboardClient from '@/app/dashboard/DashboardClient';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/app/lib/auth';
 import { redirect } from 'next/navigation';
@@ -72,7 +72,7 @@ export default async function DashboardPage() {
             </div>
           }
         >
-          <JobsContent jobs={jobs} properties={properties} />
+          <DashboardClient jobs={jobs} properties={properties} />
         </Suspense>
       </div>
     );
