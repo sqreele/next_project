@@ -1,6 +1,6 @@
 import { Job, Property, JobStatus, Room } from "./types";
 import { API_CONFIG } from "./config";
-import { fixJobsImageUrls, fixJobImageUrls } from "./utils/image-utils";
+import { fixJobsImageUrls, fixJobImageUrls, sanitizeJobsData, sanitizeJobData } from "./utils/image-utils";
 
 export class ApiError extends Error {
   status: number;
@@ -100,19 +100,28 @@ export async function fetchJobsForProperty(
   propertyId: string,
   accessToken?: string
 ): Promise<Job[]> {
-  const jobs = await fetchWithToken<Job[]>(`${API_CONFIG.baseUrl}/api/jobs/?property=${propertyId}`, accessToken);
-  return fixJobsImageUrls(jobs);
+  try {
+    const jobs = await fetchWithToken<Job[]>(`${API_CONFIG.baseUrl}/api/jobs/?property=${propertyId}`, accessToken);
+    console.log(`📋 Jobs fetched: { count: ${jobs.length} }`);
+    const sanitizedJobs = sanitizeJobsData(jobs);
+    return fixJobsImageUrls(sanitizedJobs);
+  } catch (error) {
+    console.error('Error in fetchJobsForProperty:', error);
+    throw error;
+  }
 }
 
 export async function fetchJobs(accessToken?: string): Promise<Job[]> {
   const jobs = await fetchWithToken<Job[]>(`${API_CONFIG.baseUrl}/api/jobs/`, accessToken);
-  return fixJobsImageUrls(jobs);
+  const sanitizedJobs = sanitizeJobsData(jobs);
+  return fixJobsImageUrls(sanitizedJobs);
 }
 
 export async function fetchJob(jobId: string, accessToken?: string): Promise<Job | null> {
   try {
     const job = await fetchWithToken<Job>(`${API_CONFIG.baseUrl}/api/jobs/${jobId}/`, accessToken);
-    return fixJobImageUrls(job);
+    const sanitizedJob = sanitizeJobData(job);
+    return fixJobImageUrls(sanitizedJob);
   } catch (error) {
     console.error(`Error fetching job ${jobId}:`, error);
     return null;
@@ -141,7 +150,8 @@ export async function updateJobStatus(
 
 export async function fetchMyJobs(accessToken?: string): Promise<Job[]> {
   const jobs = await fetchWithToken<Job[]>(`${API_CONFIG.baseUrl}/api/jobs/my-jobs/`, accessToken);
-  return fixJobsImageUrls(jobs);
+  const sanitizedJobs = sanitizeJobsData(jobs);
+  return fixJobsImageUrls(sanitizedJobs);
 }
 
 export async function fetchRoom(roomId: string, accessToken?: string): Promise<Room | null> {
@@ -155,5 +165,6 @@ export async function fetchRoom(roomId: string, accessToken?: string): Promise<R
 
 export async function fetchJobsForRoom(roomId: string, accessToken?: string): Promise<Job[]> {
   const jobs = await fetchWithToken<Job[]>(`${API_CONFIG.baseUrl}/api/jobs/?room=${roomId}`, accessToken);
-  return fixJobsImageUrls(jobs);
+  const sanitizedJobs = sanitizeJobsData(jobs);
+  return fixJobsImageUrls(sanitizedJobs);
 }
