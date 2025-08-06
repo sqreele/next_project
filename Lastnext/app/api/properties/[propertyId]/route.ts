@@ -5,7 +5,7 @@ import { API_CONFIG } from '@/app/lib/config';
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { propertyId: string } }
+  { params }: { params: Promise<{ propertyId: string }> }
 ) {
   try {
     // Get session to verify authentication
@@ -15,7 +15,7 @@ export async function GET(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { propertyId } = params;
+    const { propertyId } = await params;
 
     // Fetch property from the external API
     const response = await fetch(
