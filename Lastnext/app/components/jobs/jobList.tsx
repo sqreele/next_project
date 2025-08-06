@@ -148,8 +148,7 @@ export default function JobList({ jobs, filter, properties, selectedRoom, onRoom
       matchesProperty = true;
     }
     
-    // TEMPORARY: Disable property filtering completely for debugging
-    matchesProperty = true;
+    // Property filtering enabled
     
     console.log('🔍 Job property match result:', { jobId: job.job_id, matchesProperty });
     
@@ -186,13 +185,11 @@ export default function JobList({ jobs, filter, properties, selectedRoom, onRoom
       isPreventiveMaintenance: job.is_preventivemaintenance
     });
     
-    // TEMPORARY: Disable status filtering for debugging
-    matchesStatus = true;
+    // Status filtering enabled
     
     if (!matchesStatus) return false;
 
-    // TEMPORARY: Disable date filtering for debugging
-    const dateFilterResult = true;
+    const dateFilterResult = applyDateFilter(job);
     console.log('🔍 Job date filter result:', { jobId: job.job_id, dateFilterResult });
     
     return dateFilterResult;

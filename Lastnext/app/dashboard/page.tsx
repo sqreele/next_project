@@ -1,6 +1,6 @@
 // ./app/dashboard/page.tsx
 import { Suspense } from 'react';
-import { fetchProperties, fetchJobs } from '@/app/lib/data.server';
+import { fetchProperties, fetchJobs, fetchJobsForProperty } from '@/app/lib/data.server';
 import DashboardClient from '@/app/dashboard/DashboardClient';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/app/lib/auth';
@@ -55,9 +55,16 @@ export default async function DashboardPage() {
     console.log('🏢 First property ID:', firstPropertyId);
     
     let jobs: Job[] = [];
-    console.log('🔄 Fetching all jobs...');
-    jobs = await fetchJobs(accessToken);
-    console.log('📋 Jobs fetched:', { count: jobs?.length });
+    
+    if (firstPropertyId) {
+      console.log('🔄 Fetching jobs for property:', firstPropertyId);
+      jobs = await fetchJobsForProperty(firstPropertyId, accessToken);
+      console.log('📋 Jobs fetched:', { count: jobs?.length });
+    } else {
+      console.log('🔄 Fetching all jobs...');
+      jobs = await fetchJobs(accessToken);
+      console.log('📋 Jobs fetched:', { count: jobs?.length });
+    }
     
     return (
       <div className="space-y-8 p-4 sm:p-8 w-full">
