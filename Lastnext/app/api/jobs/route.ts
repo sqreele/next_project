@@ -5,6 +5,8 @@ import { API_CONFIG } from '@/app/lib/config';
 
 export async function GET(request: NextRequest) {
   try {
+    console.log('🔍 Jobs API - Starting request...');
+    
     // Get session to verify authentication
     const session = await getServerSession(authOptions);
     
@@ -14,11 +16,14 @@ export async function GET(request: NextRequest) {
       hasAccessToken: !!session?.user?.accessToken,
       userId: session?.user?.id,
       username: session?.user?.username,
-      accessTokenLength: session?.user?.accessToken?.length
+      accessTokenLength: session?.user?.accessToken?.length,
+      sessionKeys: session ? Object.keys(session) : [],
+      userKeys: session?.user ? Object.keys(session.user) : []
     });
     
     if (!session?.user?.accessToken) {
       console.log('❌ No access token in session');
+      console.log('❌ Session structure:', JSON.stringify(session, null, 2));
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
