@@ -31,6 +31,15 @@ export default function JobList({ jobs, filter, properties, selectedRoom, onRoom
   const [customDateRange, setCustomDateRange] = useState<{ start?: Date, end?: Date }>({});
   const { selectedProperty } = useProperty();
 
+  // Debug logging
+  console.log('🔍 JobList Debug:', {
+    jobsCount: jobs?.length || 0,
+    selectedProperty,
+    filter,
+    firstJob: jobs?.[0],
+    propertiesCount: properties?.length || 0
+  });
+
   const [itemsPerPage, setItemsPerPage] = useState(getInitialItemsPerPage());
 
   function getInitialItemsPerPage() {
@@ -102,9 +111,48 @@ export default function JobList({ jobs, filter, properties, selectedRoom, onRoom
   };
 
   const filteredJobs = jobs.filter(job => {
-    const matchesProperty = !selectedProperty ||
+    // Debug individual job filtering
+    console.log('🔍 Filtering job:', {
+      jobId: job.job_id,
+      selectedProperty,
+      hasProfileImage: !!job.profile_image,
+      profileImageProperties: job.profile_image?.properties,
+      hasRooms: !!job.rooms,
+      roomProperties: job.rooms?.map(r => r.properties),
+      directProperties: job.properties
+    });
+
+    // More permissive property matching - if no selectedProperty, show all jobs
+    // If selectedProperty is set, try multiple ways to match
+    let matchesProperty = !selectedProperty || 
+      // Check profile_image properties
       job.profile_image?.properties?.some(p => String(p.property_id) === selectedProperty) ||
-      job.rooms?.some(r => r.properties?.some(prop => String(prop) === selectedProperty));
+      // Check room properties
+      job.rooms?.some(r => r.properties?.some(prop => String(prop) === selectedProperty)) ||
+      // Check direct properties
+      job.properties?.some(prop => {
+        if (typeof prop === 'string' || typeof prop === 'number') {
+          return String(prop) === selectedProperty;
+        }
+        if (prop && typeof prop === 'object') {
+          return String(prop.property_id || prop.id) === selectedProperty;
+        }
+        return false;
+      }) ||
+      // Check property_id field
+      String(job.property_id) === selectedProperty;
+    
+    // Temporary override for debugging - show all jobs if we're in development
+    if (process.env.NODE_ENV === 'development' && jobs.length > 0) {
+      console.log('🔧 Development mode: Allowing all jobs through filter');
+      matchesProperty = true;
+    }
+    
+    // TEMPORARY: Disable property filtering completely for debugging
+    matchesProperty = true;
+    
+    console.log('🔍 Job property match result:', { jobId: job.job_id, matchesProperty });
+    
     if (!matchesProperty) return false;
 
     let matchesStatus = true;
@@ -124,10 +172,38 @@ export default function JobList({ jobs, filter, properties, selectedRoom, onRoom
       case 'defect':
         matchesStatus = job.is_defective === true;
         break;
+      case 'preventive_maintenance':
+        matchesStatus = job.is_preventivemaintenance === true;
+        break;
     }
+    
+    console.log('🔍 Job status match result:', { 
+      jobId: job.job_id, 
+      jobStatus: job.status, 
+      filter, 
+      matchesStatus,
+      isDefective: job.is_defective,
+      isPreventiveMaintenance: job.is_preventivemaintenance
+    });
+    
+    // TEMPORARY: Disable status filtering for debugging
+    matchesStatus = true;
+    
     if (!matchesStatus) return false;
 
-    return applyDateFilter(job);
+    // TEMPORARY: Disable date filtering for debugging
+    const dateFilterResult = true;
+    console.log('🔍 Job date filter result:', { jobId: job.job_id, dateFilterResult });
+    
+    return dateFilterResult;
+  });
+
+  console.log('🔍 Filtering summary:', {
+    totalJobs: jobs.length,
+    filteredJobs: filteredJobs.length,
+    selectedProperty,
+    filter,
+    dateFilter
   });
 
   const sortedJobs = [...filteredJobs].sort((a, b) => {
@@ -185,6 +261,15 @@ export default function JobList({ jobs, filter, properties, selectedRoom, onRoom
               ? `No jobs match your current filters`
               : 'No property selected.'}
           </p>
+          {/* Debug information */}
+          <div className="mt-4 p-4 bg-gray-100 rounded text-left text-xs">
+            <p><strong>Debug Info:</strong></p>
+            <p>Total jobs: {jobs?.length || 0}</p>
+            <p>Selected property: {selectedProperty || 'None'}</p>
+            <p>Filtered jobs: {filteredJobs?.length || 0}</p>
+            <p>Sorted jobs: {sortedJobs?.length || 0}</p>
+            <p>Properties count: {properties?.length || 0}</p>
+          </div>
         </div>
       </div>
     );
