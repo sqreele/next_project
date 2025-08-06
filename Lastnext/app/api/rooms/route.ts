@@ -8,7 +8,16 @@ export async function GET(request: NextRequest) {
     // Get session to verify authentication
     const session = await getServerSession(authOptions);
     
+    console.log('🔍 Rooms API Debug:', {
+      hasSession: !!session,
+      hasUser: !!session?.user,
+      hasAccessToken: !!session?.user?.accessToken,
+      userId: session?.user?.id,
+      username: session?.user?.username
+    });
+    
     if (!session?.user?.accessToken) {
+      console.log('❌ No access token in session');
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
