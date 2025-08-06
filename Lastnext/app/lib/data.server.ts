@@ -37,10 +37,17 @@ export async function fetchWithToken<T>(
     options.body = JSON.stringify(body);
   }
 
-  console.log(`${method} ${url}`, options);
+  // Handle relative URLs by making them absolute for server-side requests
+  let absoluteUrl = url;
+  if (url.startsWith('/')) {
+    // For server-side requests, we need to use the Django backend directly
+    absoluteUrl = `${API_CONFIG.baseUrl}${url}`;
+  }
+
+  console.log(`${method} ${absoluteUrl}`, options);
 
   try {
-    const response = await fetch(url, options);
+    const response = await fetch(absoluteUrl, options);
     const responseText = await response.text();
 
     console.log(
@@ -68,7 +75,7 @@ export async function fetchWithToken<T>(
     }
 
     if (!responseText.trim()) {
-      if (method === "GET" && url.includes("/api/jobs") && !url.includes("/my-jobs/")) {
+      if (method === "GET" && absoluteUrl.includes("/api/jobs") && !absoluteUrl.includes("/my-jobs/")) {
         return [] as unknown as T;
       }
       throw new ApiError(204, "Received empty response from server");
@@ -84,7 +91,7 @@ export async function fetchWithToken<T>(
       );
     }
   } catch (error) {
-    console.error(`Error during ${method} request to ${url}:`, error);
+    console.error(`Error during ${method} request to ${absoluteUrl}:`, error);
     if (error instanceof ApiError) {
       throw error;
     }
