@@ -8,23 +8,38 @@ export async function GET(request: NextRequest) {
     // Get session to verify authentication
     const session = await getServerSession(authOptions);
     
+    console.log('🔍 Jobs API Debug:', {
+      hasSession: !!session,
+      hasUser: !!session?.user,
+      hasAccessToken: !!session?.user?.accessToken,
+      userId: session?.user?.id,
+      username: session?.user?.username,
+      accessTokenLength: session?.user?.accessToken?.length
+    });
+    
     if (!session?.user?.accessToken) {
+      console.log('❌ No access token in session');
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const { searchParams } = new URL(request.url);
     const queryString = searchParams.toString();
 
+    const apiUrl = `${API_CONFIG.baseUrl}/api/jobs/${queryString ? `?${queryString}` : ''}`;
+    console.log('🔍 Jobs API calling:', apiUrl);
+    console.log('🔍 Jobs API headers:', {
+      hasAuth: !!session.user.accessToken,
+      authLength: session.user.accessToken?.length,
+      contentType: 'application/json'
+    });
+
     // Fetch jobs from the external API
-    const response = await fetch(
-      `${API_CONFIG.baseUrl}/api/jobs/${queryString ? `?${queryString}` : ''}`,
-      {
-        headers: {
-          'Authorization': `Bearer ${session.user.accessToken}`,
-          'Content-Type': 'application/json',
-        },
-      }
-    );
+    const response = await fetch(apiUrl, {
+      headers: {
+        'Authorization': `Bearer ${session.user.accessToken}`,
+        'Content-Type': 'application/json',
+      },
+    });
 
     if (!response.ok) {
       console.error('Failed to fetch jobs:', response.status, response.statusText);
